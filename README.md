@@ -29,7 +29,7 @@ As a Claude Code plugin:
 /plugin install decaying-context-marketplace@decaying-context-marketplace
 ```
 
-From then on every session **and every subagent** starts with the list of packs, about one line each. With no packs, the hook prints nothing and costs nothing. For any other agent that has a shell: `pip install git+https://github.com/decentralizeallengineering/decaying-context-marketplace` and paste [the skill](skills/context-packs/SKILL.md) into its instructions. Python standard library only.
+From then on every session **and every subagent** starts with the list of packs, about one line each. With no packs, the hook prints nothing and costs nothing. For any other agent that has a shell: `pip install git+https://github.com/decentralizeallengineering/decaying-context-marketplace` and paste [the skill](skills/context-packs/SKILL.md) into its instructions. Python 3.11 or newer, standard library only.
 
 ## What an agent does
 
