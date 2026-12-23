@@ -15,3 +15,6 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e .[test]
       - run: python -m pytest -v
+      - name: The README's examples, as a newcomer runs them
+        if: runner.os == 'Linux'
+        run: bash tests/first_five_minutes.sh

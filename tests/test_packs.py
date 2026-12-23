@@ -63,6 +63,17 @@ def test_pack_nobody_loads_is_removed(packs):
     assert packs("directory", day=28) == ""
 
 
+def test_pack_goes_with_its_last_line_even_when_loaded(packs):
+    packs("load", "tests", day=28), packs("load", "tests", day=28)
+    assert packs("prune", "--dry-run", day=28).splitlines()[-1] == "tests no lines left"
+    packs("prune", day=28)
+    assert packs("directory", day=28) == ""
+
+
+def test_help_is_an_answer(packs):
+    assert "packs load NAME" in packs("--help") and "packs trail" in packs("--help")
+
+
 def test_parallel_agents_lose_nothing(packs):
     with ThreadPoolExecutor(8) as pool:
         assert set(pool.map(lambda n: packs("apply", "tests", "-", stdin=f"a fact {n}"), range(24))) == {"applied 1, rejected 0\n"}

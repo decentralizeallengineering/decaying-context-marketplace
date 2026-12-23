@@ -12,7 +12,8 @@ packs apply NAME FILE|-
 packs prune [--dry-run]
 packs settings
 packs set KEY VALUE
-packs where"""
+packs where
+packs trail [--days N] [--top N]"""
 SPAWN = """Context packs: facts earlier agents confirmed in this project. Name | what it holds | approval.
 {rows}
 Before you search or open files, run `packs load NAME` for the 1 to 3 that fit; skip it if none do. Do not open a file a pack already covers unless you will change it.
@@ -66,6 +67,9 @@ def main(argv=None):
     if not argv:
         print(USAGE)
         return 1
+    if argv[0] in ("-h", "--help", "help"):
+        print(USAGE)
+        return 0
     fixed = os.environ.get("CONTEXT_PACKS_NOW", "")
     clock = {"clock": lambda: int(fixed)} if fixed.isdigit() else {}
     try:

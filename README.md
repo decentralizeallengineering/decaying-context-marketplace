@@ -18,7 +18,9 @@ $ packs trail --top 0
 24 tool calls before the first edit (median of 1667 subagents that edited)
 ```
 
-Half of the reading had been done before, by an agent that then forgot it. A second machine with lighter use shows 30%. This is the size of the problem. How much of it packs save is not measured yet. Without `--top 0` the command also names the files most agents opened: those are the first packs to write.
+Half of the reading had been done before, by an agent that then forgot it. A second machine with lighter use shows 30%. This is the size of the problem, not of the cure: see [what it saves](#what-it-saves-measured). Without `--top 0` the command also names the files most agents opened: those are the first packs to write.
+
+The count reads shell commands by pattern, so it can miss a file, and it cannot see a file changed by a script. Some rereading is right even when nothing changed: an agent must read a file before it edits it.
 
 ## Install
 
@@ -29,7 +31,33 @@ As a Claude Code plugin:
 /plugin install decaying-context-marketplace@decaying-context-marketplace
 ```
 
-From then on every session **and every subagent** starts with the list of packs, about one line each. With no packs, the hook prints nothing and costs nothing. For any other agent that has a shell: `pip install git+https://github.com/decentralizeallengineering/decaying-context-marketplace` and paste [the skill](skills/context-packs/SKILL.md) into its instructions. Python 3.11 or newer, standard library only.
+From then on every session **and every subagent** starts with the list of packs, about one line each. With no packs, the hook prints nothing.
+
+For any other agent that has a shell, and to run `packs` in your own terminal:
+
+```
+pip install git+https://github.com/decentralizeallengineering/decaying-context-marketplace
+```
+
+Then paste [the skill](skills/context-packs/SKILL.md) into the agent's instructions. If pip answers `externally-managed-environment`, use `pipx install` with the same address.
+
+Both ways need Python 3.11 or newer and no other packages. The plugin calls it as `python3`; pip needs `git` to fetch the address.
+
+## The first pack
+
+A new project has no packs, so `packs directory` prints nothing and agents are told nothing. Ask an agent to write the first pack after a task, or write it yourself, inside the project:
+
+```
+$ packs apply api - <<'OPS'
+t how to build and test the api
+a tests: make check, 40 s, needs port 5433 free
+a migrations live in db/versions, newest last
+a make schema writes api/schema.py from db/models.py
+OPS
+applied 4, rejected 0
+```
+
+`t` is the description, `a` adds a line. The pack is now in `context_packs/` at the top of the repository, where git shows it as untracked: commit it or ignore it.
 
 ## What an agent does
 
@@ -43,7 +71,7 @@ $ packs load api
 === api ===
 1 b6bc tests: make check, 40 s, needs port 5433 free
 2 7924 migrations live in db/versions, newest last
-3 f36f never edit api/schema.py by hand, run make schema
+3 ffe6 make schema writes api/schema.py from db/models.py
 
 $ packs apply api - <<'OPS'
 up 1 b6bc
@@ -53,7 +81,7 @@ applied 1, rejected 1
 rejected r 2 0000 migrations live in db/migrations | now 2 7924 migrations live in db/versions, newest last
 ```
 
-The first edit was a vote: line 1 proved right. The second used an old hash, so it came back with the line as it is now. A rejection exits 0, because it is an answer and not a failure, and the good edits in the batch still land.
+The first edit was a vote: line 1 proved right, and the pack now stands at 67%. The second used an old hash, so it came back with the line as it is now. A rejection exits 0, because it is an answer and not a failure, and the good edits in the batch still land.
 
 ## Why it decays
 
@@ -61,10 +89,10 @@ Shared notes rot. A wiki written by agents is worse, since agents trust it. So n
 
 - **A vote halves in weight every 7 days.** Approval is `(up + 1) / (up + down + 2)` over the faded votes, so a new line starts at 50% and must earn more.
 - **A line goes** after four half-lives if nobody confirmed it lately, or if more agents found it wrong than right.
-- **A pack goes** after the same time if nobody loads it.
+- **A pack goes** after the same time if nobody loads it, or with its last line.
 - **A pack holds 4,096 characters.** To add a fact to a full one, an agent has to drop a weaker one.
 
-`packs prune` does the removing: run it daily, and try `packs prune --dry-run` first. Every limit can be changed with `packs set KEY VALUE`.
+`packs prune` does the removing: run it daily, and try `packs prune --dry-run` first. Both print what goes, and nothing when nothing does, as in the first four weeks. Every limit can be changed with `packs set KEY VALUE`.
 
 ## Many agents at once
 
@@ -73,11 +101,35 @@ Shared notes rot. A wiki written by agents is worse, since agents trust it. So n
 - All git worktrees of a repository share one store: `context_packs/` beside the main `.git`. Set `CONTEXT_PACKS_DIR` to put it elsewhere, for example on a shared drive.
 - The files are plain text and append-only logs. You can read, copy or commit them.
 
-## What we have not measured
-
-How many calls packs save. The 50% is the size of the problem, not the size of the cure. To find out for your project, run `packs trail --days 7` before you install it and again a week later, and compare the calls before the first edit. The count reads shell commands by pattern, so it can miss a file, and it cannot see a file changed by a script. Some rereading is right even when nothing changed: an agent must read a file before it edits it.
+## Who may write
 
 A pack is as trustworthy as the agents that write it. Every subagent sees the descriptions, so do not share a store with people whose text you would not paste into a prompt.
+
+## What it saves, measured
+
+**This package has not been measured.** Measured was the same idea built into an agent harness, a private Rust project. There the harness picks the facts that fit a task, puts them before the first request, and asks for new facts after the work. Here an agent calls the commands itself, so the numbers may not carry over.
+
+| Model calls a task | with packs | without | difference |
+|---|---|---|---|
+| Two made-up projects, 48 pairs | 9.7 | 12.6 | 24% fewer (95% range: 17 to 29% fewer) |
+| One real, well-described project, 12 tasks | 31.7 | 29.7 | no saving shown (range: 23% more to 13% fewer) |
+
+**Made-up projects.** 16 test tasks the author of the packs had not seen, 3 tries each, after 6 tasks of learning, with one open-weight model. Passed: 48 of 48 with packs, 47 of 48 without. Packs used about a third fewer tokens in all, but nearly all of those had been in the server's cache already. For newly read plus written tokens, no saving was shown.
+
+**Real project.** The same private Rust project, which has a 26 KB file on its inner structure. 12 test tasks, one try each.
+
+**False facts, planted on purpose.** Agents followed names that do not exist in 13 of 24 cases. When the harness said below the fact that the file is not there, they did in 4 of 24. All tasks still passed. This package has no such check.
+
+**How.** The same tasks ran with and without packs side by side. Hidden checks decided, no model was the judge. The rules were written before the runs, and somebody else counted again from the raw logs.
+
+What follows for writing facts:
+
+- Name the file and the function.
+- Say what is, not what to do. This is a lead, not proven: facts that told agents to add tests seem to have made them do more work.
+- Leave out what the project already says itself.
+- Packs are worth most where nobody has written the project down.
+
+For your own project, run `packs trail --days 7` before you install and again a week later, and compare the calls before the first edit. That is a before and after, not a side-by-side test.
 
 ## Neighbours
 

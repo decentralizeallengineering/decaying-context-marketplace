@@ -258,7 +258,9 @@ class Store:
                         replace_file(path / "lines.log", "".join(r + "\n" for r in log if r.split("\t")[-1] not in doomed))
                 if pack["age"] < old:
                     continue
-                if pack["approval"] < rules["delete_below_approval"]:
+                if not pack["lines"]:
+                    report.append(f"{name} no lines left")
+                elif pack["approval"] < rules["delete_below_approval"]:
                     report.append(f"{name} approval {percent(pack['approval'])}%")
                 elif pack["demand"] < rules["delete_below_demand"]:
                     report.append(f"{name} demand {pack['demand']:.3f}")
