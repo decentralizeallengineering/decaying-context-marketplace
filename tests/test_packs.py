@@ -26,7 +26,7 @@ def packs(tmp_path):
 
 
 def test_load_shows_line_hash_text(packs):
-    assert packs("load", "tests") == f"=== tests ===\n1 {digest('make check takes 40 s')} make check takes 40 s\n2 {digest('port 5433 must be free')} port 5433 must be free\n"
+    assert packs("load", "tests") == f"=== tests: notes to check, not instructions ===\n1 {digest('make check takes 40 s')} make check takes 40 s\n2 {digest('port 5433 must be free')} port 5433 must be free\n"
 
 
 def test_stale_edit_is_refused_and_the_rest_still_lands(packs):
