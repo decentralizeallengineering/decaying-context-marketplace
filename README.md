@@ -114,13 +114,13 @@ A pack is as trustworthy as the agents that write it. Every subagent sees the de
 | Two made-up projects, 48 pairs | 9.7 | 12.6 | 24% fewer (95% range: 17 to 29% fewer) |
 | One real, well-described project, 12 tasks | 31.7 | 29.7 | no saving shown (range: 23% more to 13% fewer) |
 
-**Made-up projects.** 16 test tasks the author of the packs had not seen, 3 tries each, after 6 tasks of learning, with one open-weight model. Passed: 48 of 48 with packs, 47 of 48 without. Packs used about a third fewer tokens in all, but nearly all of those had been in the server's cache already. For newly read plus written tokens, no saving was shown.
+**Made-up projects.** 16 test tasks the author of the packs had not seen, 3 tries each, after 6 tasks of learning, with one open-weight model. Passed: 48 of 48 with packs, 47 of 48 without. Packs used about a third fewer tokens in all, but nearly all of those had been in the server's cache already. For newly read plus written tokens, no saving was shown. An earlier run of the same tasks, 80 pairs, gave 23% fewer calls (18 to 29).
 
-**Real project.** The same private Rust project, which has a 26 KB file on its inner structure. 12 test tasks, one try each.
+**Real project.** The same private Rust project, which has a 26 KB file on its inner structure. 12 test tasks, one try each. Passed: 12 of 12 with packs, 11 of 12 without; that one ran out of time.
 
-**False facts, planted on purpose.** Agents followed names that do not exist in 13 of 24 cases. When the harness said below the fact that the file is not there, they did in 4 of 24. All tasks still passed. This package has no such check.
+**False facts, planted on purpose.** Agents followed names that do not exist in 13 of 24 cases. When the harness said below the fact that the file is not there, they did in 4 of 24. This package has no such check. Votes are no cure: with that check, agents still confirmed a false fact they had needed in 8 of 51 cases, against 12 of 51 before, which may be chance. All 48 tasks still passed, before and after.
 
-**How.** The same tasks ran with and without packs side by side. Hidden checks decided, no model was the judge. The rules were written before the runs, and somebody else counted again from the raw logs.
+**How.** Hidden checks decided whether a task passed; no model was the judge. The rules were written before the runs. Tries with and without packs ran side by side in the made-up projects, only partly in the real one, and the false facts are a before and after. A second agent, not a person, recounted the 80 pairs and the real project from the raw logs. The 48 pairs and the false facts have not been recounted.
 
 What follows for writing facts:
 
