@@ -1,0 +1,14 @@
+{
+  "name": "decaying-context-marketplace",
+  "description": "Shared facts for coding agents that fade unless agents keep confirming them",
+  "owner": {
+    "name": "decentralizeallengineering"
+  },
+  "plugins": [
+    {
+      "name": "decaying-context-marketplace",
+      "source": "./",
+      "description": "Shared facts for coding agents that fade unless agents keep confirming them"
+    }
+  ]
+}
