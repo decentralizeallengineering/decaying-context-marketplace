@@ -18,7 +18,7 @@ $ packs trail --top 0
 24 tool calls before the first edit (median of 1667 subagents that edited)
 ```
 
-Half of the reading had been done before, by an agent that then forgot it. A second machine with lighter use shows 30%. Without `--top 0` the command also names the files most agents opened: those are the first packs to write.
+Half of the reading had been done before, by an agent that then forgot it. A second machine with lighter use shows 30%. This is the size of the problem. How much of it packs save is not measured yet. Without `--top 0` the command also names the files most agents opened: those are the first packs to write.
 
 ## Install
 
