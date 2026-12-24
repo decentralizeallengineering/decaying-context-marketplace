@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from decaying_context.lines import digest
-from decaying_context.trail import measure
+from decaying_context.trail import measure, touched
 
 SRC, DAY = str(Path(__file__).parents[1] / "src"), 86400
 
@@ -109,3 +109,48 @@ def test_trail_tells_wasted_rereading_from_rightful(tmp_path):
     agent("three", ("06", "Read", {"file_path": "/w/b.py"}))
     got = measure(tmp_path)
     assert (got["opened"], got["again_unchanged"], got["again_changed"], got["calls_before_first_edit"]) == (6, 2, 1, 2)
+
+
+SENT = {"type": "api-request-blob", "timestamp": None, "cwd": None}  # a copy of what was sent has neither
+
+
+def record(call, at, tool, file, **other):
+    whole = {"type": "assistant", "timestamp": at, "cwd": "/w", "message": {"content": [{"type": "tool_use", "id": call, "name": tool, "input": {"file_path": file}}]}} | other
+    return {key: value for key, value in whole.items() if value is not None}
+
+
+LEAD = [record("l1", "01", "Read", "/w/a.py"), record("l2", "02", "Read", "/w/c.py")]
+ONE = [record("o1", "03", "Read", "/w/a.py"), record("o2", "04", "Read", "/w/c.py"), record("o3", "05", "Edit", "/w/c.py")]
+TWO = [record("t1", "06", "Read", "/w/c.py"), record("t2", "07", "Edit", "/w/c.py")]
+
+
+@pytest.mark.parametrize("copies", [
+    {},
+    {"s/subagents/one": [record("o1", "", "Read", "/w/a.py", **SENT), *ONE, record("o2", "", "Read", "/w/c.py", **SENT)]},  # what was sent, before and after the call
+    {"s/subagents/one": [ONE[0], *ONE]},  # a record written twice
+    {"s/subagents/one": [*ONE[:2], *(one | {"timestamp": "045"} for one in ONE[:2]), ONE[2]]},  # a compacted session repeats its calls and goes on
+    {"r": [*(one | {"timestamp": "055"} for one in LEAD), record("r1", "09", "Read", "/w/d.py")]},  # a resumed session begins with the calls of the old one
+    {"s/subagents/two": [*LEAD, *TWO]},  # a subagent that begins with the calls of its lead
+], ids=["none", "sent", "twice", "compacted", "resumed", "forked"])
+def test_trail_counts_a_call_once(tmp_path, copies):
+    for name, records in ({"s": LEAD, "s/subagents/one": ONE, "s/subagents/two": TWO} | copies).items():
+        path = tmp_path / "p" / f"{name}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(map(json.dumps, records)))
+    got = measure(tmp_path)
+    assert (got["subagents"], got["opened"], got["again_unchanged"], got["again_changed"], got["calls_before_first_edit"]) == (2, 3, 2, 1, 1.5)
+
+
+@pytest.mark.parametrize("command, read, written, edit", [
+    ("cd src && cat a.py", {"/w/src/a.py"}, set(), False),
+    ("cd '/x/y'\ngrep -n 'b.py' a.py | head", {"/x/y/a.py"}, set(), False),
+    ("(cd /x; cat a.py); cat b.py", {"/x/a.py", "/w/b.py"}, set(), False),
+    ('cd "$D" && cat a.py /x/b.py', {"/x/b.py"}, set(), False),  # an unknown folder: rather no file than a wrong one
+    ('cat "$D"/a.py $D/b.py src/*.py c.py', {"/w/c.py"}, set(), False),
+    ("cat a.py\npython run.py", {"/w/a.py"}, set(), False),
+    ("cd src && sed -i 's/a/b/' a.py", set(), {"/w/src/a.py"}, True),
+    ("cat > a.py <<'EOF'\nit's\ncat b.py\nEOF\ncat c.py", {"/w/c.py"}, {"/w/a.py"}, True),
+    ("make 2>&1 > build.log", set(), {"/w/build.log"}, False),  # output, not an edit
+])
+def test_trail_reads_shell_commands(command, read, written, edit):
+    assert touched("Bash", {"command": command}, "/w") == (read, written, edit)

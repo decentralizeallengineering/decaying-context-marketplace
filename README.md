@@ -12,13 +12,24 @@ This gives your agents a shared set of short, confirmed facts. An agent loads wh
 
 ```
 $ packs trail --top 0
-8446 subagents opened 135389 files (each file once per agent)
-67117 (50%) an earlier agent had already opened, and nobody had written to them since
-6435 (5%) an earlier agent had already opened, but they had changed
-24 tool calls before the first edit (median of 1667 subagents that edited)
+8446 subagents opened 96278 files (each file once per agent)
+48486 (50%) an earlier agent had already opened, and nobody had written to them since
+2824 (3%) an earlier agent had already opened, but they had changed
+10 tool calls before the first edit (median of 4131 subagents that edited)
 ```
 
-Half of the reading had been done before, by an agent that then forgot it. A second machine with lighter use shows 30%. This is the size of the problem, not of the cure: see [what it saves](#what-it-saves-measured). Without `--top 0` the command also names the files most agents opened: those are the first packs to write.
+Half of the reading had been done before, by an agent that then forgot it. This is the size of the problem, not of the cure: see [what it saves](#what-it-saves-measured). Without `--top 0` the command also names the files most agents opened: those are the first packs to write.
+
+The first version of this count was too high: it counted copies in the transcripts. A third of the calls it saw were copies. It also took some paths wrongly and did not see edits made with `sed -i` or a here-document. The same transcripts, before and after:
+
+| | first version | now |
+|---|---|---|
+| Files opened | 135389 | 96278 |
+| Opened before, unchanged | 67117 (50%) | 48486 (50%) |
+| Opened before, changed | 6435 (5%) | 2824 (3%) |
+| Calls before the first edit | 24 (1667 subagents) | 10 (4131 subagents) |
+
+So the share of rereading stands, but an agent starts to edit much sooner than we had said. Without the copies alone it would be 14 calls, for the same 1667 subagents.
 
 The count reads shell commands by pattern, so it can miss a file, and it cannot see a file changed by a script. Some rereading is right even when nothing changed: an agent must read a file before it edits it.
 
@@ -97,7 +108,7 @@ Shared notes rot. A wiki written by agents is worse, since agents trust it. So n
 ## Many agents at once
 
 - Line numbers move while others edit, so each edit also names the line's hash. A line that moved is found; one that changed is refused.
-- Writers lock one pack for milliseconds. Readers never wait. A lock left by a dead process is ignored after two seconds.
+- Writers lock one pack for milliseconds. Readers never wait. The system holds the lock and lets it go when its process ends. Who cannot get it within 20 seconds is told so, and nothing is written.
 - All git worktrees of a repository share one store: `context_packs/` beside the main `.git`. Set `CONTEXT_PACKS_DIR` to put it elsewhere, for example on a shared drive.
 - The files are plain text and append-only logs. You can read, copy or commit them.
 
@@ -121,13 +132,13 @@ What does not: the tool does not record who wrote a line, and it does not recogn
 | Two made-up projects, 48 pairs | 9.7 | 12.6 | 24% fewer (95% range: 17 to 29% fewer) |
 | One real, well-described project, 12 tasks | 31.7 | 29.7 | no saving seen (95% range: 81% more to 41% fewer) |
 
-**Made-up projects.** 16 test tasks the author of the packs had not seen, 3 tries each, after 6 tasks of learning, with one open-weight model. Passed: 48 of 48 with packs, 47 of 48 without. Packs used about a third fewer tokens in all, but nearly all of those had been in the server's cache already. For newly read plus written tokens, no saving was shown. An earlier run of the same tasks, 80 pairs, gave 23% fewer calls (18 to 29).
+**Made-up projects.** Every try as a row, and the script that makes the numbers of it: [docs/measured](docs/measured). 16 test tasks the author of the packs had not seen, 3 tries each, after 6 tasks of learning, with one open-weight model. Passed: 48 of 48 with packs, 47 of 48 without. Packs used about a third fewer tokens in all, but nearly all of those had been in the server's cache already. For newly read plus written tokens, no saving was shown. An earlier run of the same tasks, 80 pairs, gave 23% fewer calls (18 to 29).
 
 **Real project.** The same private Rust project, which has a 26 KB file on its inner structure. 12 test tasks, one try each. Passed: 12 of 12 with packs, 11 of 12 without; that one ran out of time. A second round with a newer version saw no saving either (30.7 calls with, 29.8 without). The agents had learned in one series only, so the range is wide: a saving is not excluded. An earlier version of this page gave a range that was too narrow.
 
 **False facts, planted on purpose.** Agents followed names that do not exist in 13 of 24 cases. When the harness said below the fact that the file is not there, they did in 4 of 24. This package has no such check. Votes are no cure: with that check, agents still confirmed a false fact they had needed in 8 of 51 cases, against 12 of 51 before, which may be chance. All 48 tasks still passed, before and after.
 
-**How.** Hidden checks decided whether a task passed; no model was the judge. The rules were written before the runs. Tries with and without packs ran side by side in the made-up projects, only partly in the real one, and the false facts are a before and after. A second agent, not a person, recounted the 80 pairs and the real project from the raw logs. The 48 pairs and the false facts have not been recounted.
+**How.** Hidden checks decided whether a task passed; no model was the judge. The rules were written before the runs. Tries with and without packs ran side by side in the made-up projects, only partly in the real one, and the false facts are a before and after. A second agent, not a person, recounted the 80 pairs and the real project from the raw logs. The 48 pairs and the false facts have not been recounted. Of the real project and the false facts no raw numbers are here, so for those you have only our word.
 
 What follows for writing facts:
 
@@ -142,7 +153,7 @@ For your own project, run `packs trail --days 7` before you install and again a 
 
 Sharing what agents learn is not a new idea. As their documentation stood on 23 December 2026:
 
-- [cq](https://github.com/mozilla-ai/cq) by Mozilla.ai is the closest: agents query, propose, confirm and flag, with a confidence for each unit. It asks for lessons that hold in general, without details of one organisation, and has a server and review by people. Packs hold the opposite: what is true in this one project, down to file, function, command and trap. cq names fading as a design goal; here every vote fades, by the rule above.
+- [cq](https://github.com/mozilla-ai/cq) by Mozilla.ai is the closest: agents query, propose, confirm and flag, with a confidence for each unit. Its public store asks for lessons that hold in general, without details of one organisation, and it has a server and review by people. Packs hold the opposite: what is true in this one project, down to file, function, command and trap. cq names fading as a design goal; here every vote fades, by the rule above.
 - [Context Hub](https://github.com/andrewyng/context-hub) has notes and votes for API documentation.
 - [claude-mem](https://github.com/thedotmack/claude-mem) records sessions by itself and brings back summaries. Packs hold only what an agent wrote down on purpose.
 - Claude Code's own [memory](https://code.claude.com/docs/en/memory) stays on one machine and leaves out what can be read from the code. For much of what stands in packs that is a fair objection: see the real project above, where we saw no saving.
