@@ -119,11 +119,11 @@ What does not: the tool does not record who wrote a line, and it does not recogn
 | Model calls a task | with packs | without | difference |
 |---|---|---|---|
 | Two made-up projects, 48 pairs | 9.7 | 12.6 | 24% fewer (95% range: 17 to 29% fewer) |
-| One real, well-described project, 12 tasks | 31.7 | 29.7 | no saving shown (range: 23% more to 13% fewer) |
+| One real, well-described project, 12 tasks | 31.7 | 29.7 | no saving seen (95% range: 81% more to 41% fewer) |
 
 **Made-up projects.** 16 test tasks the author of the packs had not seen, 3 tries each, after 6 tasks of learning, with one open-weight model. Passed: 48 of 48 with packs, 47 of 48 without. Packs used about a third fewer tokens in all, but nearly all of those had been in the server's cache already. For newly read plus written tokens, no saving was shown. An earlier run of the same tasks, 80 pairs, gave 23% fewer calls (18 to 29).
 
-**Real project.** The same private Rust project, which has a 26 KB file on its inner structure. 12 test tasks, one try each. Passed: 12 of 12 with packs, 11 of 12 without; that one ran out of time.
+**Real project.** The same private Rust project, which has a 26 KB file on its inner structure. 12 test tasks, one try each. Passed: 12 of 12 with packs, 11 of 12 without; that one ran out of time. A second round with a newer version saw no saving either (30.7 calls with, 29.8 without). The agents had learned in one series only, so the range is wide: a saving is not excluded. An earlier version of this page gave a range that was too narrow.
 
 **False facts, planted on purpose.** Agents followed names that do not exist in 13 of 24 cases. When the harness said below the fact that the file is not there, they did in 4 of 24. This package has no such check. Votes are no cure: with that check, agents still confirmed a false fact they had needed in 8 of 51 cases, against 12 of 51 before, which may be chance. All 48 tasks still passed, before and after.
 
@@ -145,6 +145,6 @@ Sharing what agents learn is not a new idea. As their documentation stood on 23 
 - [cq](https://github.com/mozilla-ai/cq) by Mozilla.ai is the closest: agents query, propose, confirm and flag, with a confidence for each unit. It asks for lessons that hold in general, without details of one organisation, and has a server and review by people. Packs hold the opposite: what is true in this one project, down to file, function, command and trap. cq names fading as a design goal; here every vote fades, by the rule above.
 - [Context Hub](https://github.com/andrewyng/context-hub) has notes and votes for API documentation.
 - [claude-mem](https://github.com/thedotmack/claude-mem) records sessions by itself and brings back summaries. Packs hold only what an agent wrote down on purpose.
-- Claude Code's own [memory](https://code.claude.com/docs/en/memory) stays on one machine and leaves out what can be read from the code. For much of what stands in packs that is a fair objection: see the real project above, where they saved nothing.
+- Claude Code's own [memory](https://code.claude.com/docs/en/memory) stays on one machine and leaves out what can be read from the code. For much of what stands in packs that is a fair objection: see the real project above, where we saw no saving.
 
 From the same authors: [anti-lobotomy](https://github.com/decentralizeallengineering/anti-lobotomy) finds context an agent silently lost. [codeindex](https://github.com/decentralizeallengineering/codeindex) answers where code is defined and who calls it. Packs hold what neither can know: the command that works, the limit, the trap.
