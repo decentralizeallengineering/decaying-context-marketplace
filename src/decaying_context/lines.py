@@ -5,6 +5,11 @@ import re
 DIGEST = re.compile(r"[0-9a-f]{4}|-")
 
 
+def same(one, other):
+    plain = lambda text: " ".join(text.split()).rstrip(".").casefold()
+    return plain(one) == plain(other)
+
+
 def digest(text):
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:4]
 
@@ -62,7 +67,20 @@ def merge(lines, ops):
         else:
             changed[at] = [text] if op == "r" else []
         done += 1
-    out = list(inserted.get(-1, []))
-    for i, line in enumerate(lines):
-        out += changed.get(i, [line]) + inserted.get(i, [])
-    return out + tail, done, refused, votes
+    stay = [changed.get(i, [line]) for i, line in enumerate(lines)]
+    have, out = [t for part in stay for t in part], []
+
+    def new(texts):
+        """A fact that stands there already is not added a second time."""
+        for text in texts:
+            known = next((t for t in have if same(t, text)), None)
+            if known is None:
+                have.append(text)
+                yield text
+            else:
+                refused.append(f"known already: {digest(known)} {known}")
+    out += new(inserted.get(-1, []))
+    for i, part in enumerate(stay):
+        out += [*part, *new(inserted.get(i, []))]
+    out += new(tail)
+    return out, done - sum(r.startswith("known already: ") for r in refused), refused, votes

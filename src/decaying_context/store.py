@@ -24,6 +24,23 @@ class PackError(Exception):
     """A request the caller can correct."""
 
 
+class Busy(PackError):
+    """Another writer has held a pack for longer than we wait."""
+
+
+try:
+    from fcntl import LOCK_EX, LOCK_NB, flock
+
+    def hold(file):
+        flock(file, LOCK_EX | LOCK_NB)
+except ImportError:  # Windows
+    from msvcrt import LK_NBLCK, locking
+
+    def hold(file):
+        file.seek(0)
+        locking(file.fileno(), LK_NBLCK, 1)
+
+
 def default_root():
     """CONTEXT_PACKS_DIR, or context_packs beside the repository's shared .git folder, so every worktree and subfolder uses one store."""
     if os.environ.get("CONTEXT_PACKS_DIR"):
@@ -52,7 +69,7 @@ def approval(up, down):
 
 
 class Store:
-    def __init__(self, root, clock=lambda: int(time.time()), patience=2.0):
+    def __init__(self, root, clock=lambda: int(time.time()), patience=20.0):
         self.root, self.clock, self.patience = Path(root), clock, patience
         self.packs = self.root / "packs"
 
@@ -107,20 +124,20 @@ class Store:
     # writing
     @contextmanager
     def lock(self, path):
-        """Held for milliseconds. A lock older than our patience belongs to a dead writer, and we go on without it."""
-        mark, deadline = path / "write.lock", time.monotonic() + self.patience
-        while True:
-            try:
-                os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-                break
-            except FileExistsError:
-                if time.monotonic() >= deadline:
+        """One writer a pack. The system holds the lock and lets it go when its process ends, however it ends. Without it nothing is written."""
+        with open(self.packs / f".{path.name}.lock", "ab") as mark:  # beside the pack, and never removed: all must wait at the same file
+            deadline = time.monotonic() + self.patience
+            while True:
+                try:
+                    hold(mark)
                     break
-                time.sleep(random.uniform(0.005, 0.03))
-        try:
+                except (BlockingIOError, PermissionError):
+                    if time.monotonic() >= deadline:
+                        raise Busy(f"{path.name} is busy, nothing was written: try again")
+                    time.sleep(random.uniform(0.005, 0.03))
+            if not path.is_dir():
+                raise FileNotFoundError(path)
             yield
-        finally:
-            mark.unlink(missing_ok=True)
 
     def log(self, path, name, entries):
         if entries:
