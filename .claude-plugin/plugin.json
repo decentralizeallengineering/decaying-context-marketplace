@@ -1,6 +1,6 @@
 {
   "name": "decaying-context-marketplace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Agents start with the facts earlier agents confirmed. Facts nobody confirms any more fade away.",
   "author": {"name": "decentralizeallengineering"},
   "homepage": "https://github.com/decentralizeallengineering/decaying-context-marketplace",
