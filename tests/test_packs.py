@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from decaying_context.lines import digest
-from decaying_context.trail import measure, touched
+from decaying_context.trail import measure, spelled, touched
 
 SRC, DAY = str(Path(__file__).parents[1] / "src"), 86400
 
@@ -153,4 +153,12 @@ def test_trail_counts_a_call_once(tmp_path, copies):
     ("make 2>&1 > build.log", set(), {"/w/build.log"}, False),  # output, not an edit
 ])
 def test_trail_reads_shell_commands(command, read, written, edit):
-    assert touched("Bash", {"command": command}, "/w") == (read, written, edit)
+    names = lambda paths: {os.path.normpath(spelled(path)) for path in paths}
+    assert touched("Bash", {"command": command}, "/w") == (names(read), names(written), edit)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="two ways to spell a drive exist on Windows only")
+@pytest.mark.parametrize("command", ["cat src/a.py", "cat /c/proj/src/a.py", "cd /c/proj && cat src/a.py", "cd /c/proj/src; head -5 a.py"])
+def test_trail_knows_a_file_by_one_name_on_windows(command):
+    read = touched("Read", {"file_path": "C:\\proj\\src\\a.py"}, "C:\\proj")
+    assert touched("Bash", {"command": command}, "c:\\proj") == read

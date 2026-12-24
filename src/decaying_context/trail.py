@@ -22,13 +22,21 @@ HIDDEN = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|(?<!\S)#[^\n]*", re.S)
 EDITS = {"Edit", "Write", "NotebookEdit", "MultiEdit"}
 
 
+def spelled(path):
+    """One name for one file: on Windows the shell says /c/proj for what the other tools call C:\\proj."""
+    if os.name == "nt":
+        path = re.sub(r"^/([A-Za-z])(?:/|$)", r"\1:/", path)
+        path = path[0].upper() + path[1:] if path[1:2] == ":" else path
+    return path
+
+
 def touched(tool, data, cwd):
     """(files read, files written, is an edit) of one tool call. Shell commands are read by pattern: a name that is not plain is left out."""
     path = data.get("file_path") or data.get("notebook_path")
     if tool == "Read" or tool in EDITS:
-        one = {os.path.normpath(path)} if path else set()
+        one = {os.path.normpath(spelled(path))} if path else set()
         return (one, set(), False) if tool == "Read" else (set(), one, True)
-    files, edit, outer = (set(), set()), False, []
+    files, edit, outer, cwd = (set(), set()), False, [], spelled(cwd)
     if tool != "Bash":
         return *files, edit
     plain = HIDDEN.sub("$", FOLDER.sub(r"\1\3", HEREDOC.sub(r"<<\3", data.get("command", "").replace("\\\n", " "))))
@@ -38,11 +46,11 @@ def touched(tool, data, cwd):
         elif part == ")":
             cwd = outer.pop() if outer else cwd
         elif go := re.match(r"\s*cd(?:\s+(\S+)|\s*$)", part or ""):
-            to = os.path.expanduser(go[1] or "~")
+            to = spelled(os.path.expanduser(go[1] or "~"))
             cwd = None if re.search(r"[$*?`{]|^-", to) else os.path.join(cwd or "", to) if cwd or os.path.isabs(to) else None
         elif part:
             for found, pattern in zip(files, (READERS, WRITERS)):
-                names = [os.path.expanduser(name) for text in pattern.findall(part) for name in FILE.findall(text)]
+                names = [spelled(os.path.expanduser(name)) for text in pattern.findall(part) for name in FILE.findall(text)]
                 found.update(os.path.normpath(os.path.join(cwd or "/", name)) for name in names if cwd or os.path.isabs(name))
             edit = edit or bool(names and BY_SHELL.match(part))  # names: those written, the last of the two
     return *files, edit
